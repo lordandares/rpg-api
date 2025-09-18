@@ -1,98 +1,237 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# RPG Characters API (NestJS + GraphQL)
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+A backend for managing RPG characters and simulating battles.  
+Implements character creation, listing, details, updates, leveling up, job changes, and a deterministic battle system with logs.  
+All state is stored **in-memory** but it is using a **Hexagonal Pattern** with an example of a dummy database.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+---
 
-## Description
+## Design Decisions
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+I chose a **Hexagonal Architecture** to decouple the core domain (characters, stats, battle logic) from delivery (GraphQL resolvers) and infrastructure (in memory repo). This ensures testability, clean boundaries, and the ability to swap adapters (DB, queues) without touching business rules. I also selected **GraphQL** because it gives clients flexible queries, introspection of all operations, and a self-documenting schema, ideal for evolving APIs while keeping a strong contract.
 
-## Project setup
+---
+
+## Requirements
+
+- Node.js 20+ (Node.js 22 also works)
+- npm 10+
+- Docker & Docker Compose (optional, for containerized dev)
+
+---
+
+## Run in Dev (local)
 
 ```bash
-$ npm install
+# install dependencies
+npm install
+
+# run with hot reload + mock seed (10 sample characters)
+MOCK=true npm run start:dev
 ```
 
-## Compile and run the project
+- API available at: `http://localhost:3000/graphql`
+- If Apollo Sandbox is enabled in your GraphQL config, open that URL in a browser to explore the schema.
+
+---
+
+## Run with Docker Compose (no UI)
+
+This runs the API only, equivalent to `MOCK=true npm run start:dev`.
+
+**Run it:**
+```bash
+docker compose -f docker-compose.dev.yml up --build
+```
+
+---
+
+## Use Postman (GraphQL introspection)
+
+You can use Postman to load the GraphQL schema and run all operations:
+
+1. Open Postman → New → GraphQL request
+2. Endpoint: `http://localhost:3000/graphql`
+3. Click **Introspect schema** → Postman fetches all queries & mutations.
+4. Save requests in a Collection, add variables, and run queries/mutations.
+
+---
+
+## GraphQL Operations & Examples
+
+### Mutations
+
+#### Create Character
+```graphql
+mutation CreateCharacter($name: String!, $job: Job!) {
+  createCharacter(createCharacterInput: { name: $name, job: $job }) {
+    id
+    name
+    job
+    alive
+    hp
+    maxHp
+    stats { hpMax strength dexterity intelligence }
+    attackModifier
+    speedModifier
+  }
+}
+```
+**Variables**
+```json
+{ "name": "Alice_", "job": "Warrior" }
+```
+
+---
+
+#### Update Character (rename only)
+```graphql
+mutation UpdateCharacter($id: Int!, $name: String) {
+  updateCharacter(updateCharacterInput: { id: $id, name: $name }) {
+    id
+    name
+    job
+    alive
+  }
+}
+```
+**Variables**
+```json
+{ "id": 1, "name": "AliceX" }
+```
+
+---
+
+#### Remove Character
+```graphql
+mutation RemoveCharacter($id: Int!) {
+  removeCharacter(id: $id) {
+    id
+    name
+    alive
+  }
+}
+```
+**Variables**
+```json
+{ "id": 1 }
+```
+
+---
+
+#### Level Up
+```graphql
+mutation LevelUp($id: Int!) {
+  levelUp(id: $id) {
+    id
+    name
+    level
+    hp
+    maxHp
+    stats { hpMax strength dexterity intelligence }
+    attackModifier
+    speedModifier
+  }
+}
+```
+**Variables**
+```json
+{ "id": 1 }
+```
+
+---
+
+#### Change Job
+```graphql
+mutation ChangeJob($id: Int!, $job: Job!) {
+  changeJob(id: $id, job: $job) {
+    id
+    name
+    job
+    hp
+    maxHp
+    stats { hpMax strength dexterity intelligence }
+    attackModifier
+    speedModifier
+  }
+}
+```
+**Variables**
+```json
+{ "id": 1, "job": "Mage" }
+```
+
+---
+
+#### Start Battle
+```graphql
+mutation Battle($a: Int!, $b: Int!) {
+  startBattle(PlayerA: $a, PlayerB: $b) {
+    winnerId
+    winnerName
+    loserId
+    loserName
+    log
+  }
+}
+```
+**Variables**
+```json
+{ "a": 1, "b": 2 }
+```
+
+---
+
+### Queries
+
+#### List Characters
+```graphql
+query {
+  characters {
+    id
+    name
+    job
+    alive
+  }
+}
+```
+
+---
+
+#### Get Character Details
+```graphql
+query Character($id: Int!) {
+  character(id: $id) {
+    id
+    name
+    job
+    alive
+    hp
+    maxHp
+    stats { hpMax strength dexterity intelligence }
+    attackModifier
+    speedModifier
+  }
+}
+```
+**Variables**
+```json
+{ "id": 1 }
+```
+
+## Testing
+
+Run unit and e2e tests:
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+npm run test
+npm run test:cov
+npm run test:e2e
 ```
 
-## Run tests
+---
 
-```bash
-# unit tests
-$ npm run test
+## Troubleshooting
 
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
-```
-
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+- If you see dependency conflicts in Docker builds, add `--legacy-peer-deps` to `npm install` or align `@nestjs` + `@nestjs/apollo` versions.
+- If Postman introspection fails, ensure your server is running and CORS is enabled in `main.ts`.
