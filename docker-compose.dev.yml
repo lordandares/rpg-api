@@ -1,0 +1,17 @@
+version: "3.9"
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: nest-dev-mock
+    environment:
+      MOCK: "true"              # 👈 same as MOCK=true
+      NODE_ENV: "development"
+    command: npm run start:dev  # 👈 ensures dev mode
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/app                  # bind mount source
+      - /app/node_modules       # keep container's node_modules
